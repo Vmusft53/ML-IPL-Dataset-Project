@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="page-header">
+  <h1>📊 EDA Visualizations</h1>
+  <p>Exploratory data analysis plots generated from the full IPL dataset</p>
+</div>
+
+<div id="plots-grid" class="plots-grid">
+  <div style="color:var(--text-muted); font-size:1rem;">Loading plots...</div>
+</div>
+
+<!-- Lightbox overlay -->
+<div id="lightbox" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:9999; justify-content:center; align-items:center; padding:30px;" onclick="closeLightbox()">
+  <button onclick="closeLightbox()" style="position:fixed; top:20px; right:24px; background:none; border:none; color:white; font-size:2rem; cursor:pointer;">✕</button>
+  <img id="lightbox-img" src="" style="max-width:90vw; max-height:88vh; border-radius:14px; box-shadow:0 30px 80px rgba(0,0,0,0.8);">
+</div>
+
+<script>
+const PLOT_LABELS = {
+  '01_histogram.png':          '📊 Runs Distribution Histogram',
+  '02_bar_team_wins.png':      '🏆 Team Wins – Bar Chart',
+  '03_pie_toss.png':           '🪙 Toss Decision Breakdown',
+  '04_scatter.png':            '🔵 Scatter Analysis',
+  '05_boxwhisker.png':         '📦 Box & Whisker Plot',
+  '06_kde.png':                '〰️ KDE – Kernel Density Estimate',
+  '07_heatmap_h2h.png':        '🔥 Head-to-Head Heatmap',
+  '08_violin_season.png':      '🎻 Violin Plot by Season',
+  '10_stacked_bar_toss.png':   '📊 Stacked Bar – Toss Impact',
+  '11_bubble_venue.png':       '💠 Bubble Chart – Venue Analysis',
+  '12_rolling_form.png':       '📈 Rolling Form Trend',
+  '13_correlation_matrix.png': '🧮 Feature Correlation Matrix',
+};
+
+fetch('/api/plots')
+  .then(r => r.json())
+  .then(data => {
+    const grid = document.getElementById('plots-grid');
+    if (!data.plots || data.plots.length === 0) {
+      grid.innerHTML = '<p style="color:var(--text-muted)">No plots found. Run <code>python main.py</code> first to generate plots.</p>';
+      return;
+    }
+    grid.innerHTML = '';
+    data.plots.forEach(filename => {
+      const label = PLOT_LABELS[filename] || filename.replace(/_/g,' ').replace('.png','');
+      const card = document.createElement('div');
+      card.className = 'plot-card';
+      card.innerHTML = `
+        <div style="overflow:hidden; background:rgba(255,255,255,0.03);">
+          <img src="/outputs/plots/${filename}" alt="${label}" loading="lazy"
+               onerror="this.parentElement.innerHTML='<div style=padding:40px;text-align:center;color:var(--text-muted)>Could not load</div>'">
+        </div>
+        <div class="plot-title">${label}</div>
+      `;
+      card.addEventListener('click', () => openLightbox('/outputs/plots/' + filename));
+      grid.appendChild(card);
+    });
+  })
+  .catch(() => {
+    document.getElementById('plots-grid').innerHTML = '<p style="color:#f87171">Error loading plots. Make sure the Flask server is running and outputs/plots/ folder exists.</p>';
+  });
+
+function openLightbox(src) {
+  document.getElementById('lightbox-img').src = src;
+  document.getElementById('lightbox').style.display = 'flex';
+}
+function closeLightbox() {
+  document.getElementById('lightbox').style.display = 'none';
+}
+document.addEventListener('keydown', e => { if(e.key === 'Escape') closeLightbox(); });
+</script>
+
+{% endblock %}

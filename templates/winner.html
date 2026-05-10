@@ -1,67 +1,138 @@
 {% extends "base.html" %}
 {% block content %}
 
-<h2>🏆 Winner Prediction</h2>
+<div class="page-header">
+  <h1>🏆 Match Winner Prediction</h1>
+  <p>Select match parameters to predict the winning team using ML</p>
+</div>
 
-<div class="card p-4">
+<div style="display:grid; grid-template-columns: 420px 1fr; gap:28px; align-items:start;">
 
-    <!-- Team 1 -->
-    <select id="team1" class="form-control mb-2" onchange="updateTossTeams()">
-        <option value="">Select Team 1</option>
-        {% for t in teams %}
-        <option value="{{t}}">{{t}}</option>
-        {% endfor %}
-    </select>
+  <!-- Form Panel -->
+  <div class="glass-card">
+    <div class="card-title"><span class="title-icon">⚙️</span> Match Setup</div>
 
-    <!-- Team 2 -->
-    <select id="team2" class="form-control mb-2" onchange="updateTossTeams()">
-        <option value="">Select Team 2</option>
-        {% for t in teams %}
-        <option value="{{t}}">{{t}}</option>
-        {% endfor %}
-    </select>
+    <div class="input-group-custom">
+      <label>Team 1</label>
+      <select id="team1" class="form-select" onchange="updateTossTeams()">
+        <option value="">Choose Team 1</option>
+        {% for t in teams %}<option value="{{t}}">{{t}}</option>{% endfor %}
+      </select>
+    </div>
 
-    <!-- Toss Winner (DYNAMIC) -->
-    <select id="toss_winner" class="form-control mb-2">
+    <div class="input-group-custom">
+      <label>Team 2</label>
+      <select id="team2" class="form-select" onchange="updateTossTeams()">
+        <option value="">Choose Team 2</option>
+        {% for t in teams %}<option value="{{t}}">{{t}}</option>{% endfor %}
+      </select>
+    </div>
+
+    <div class="input-group-custom">
+      <label>Toss Winner</label>
+      <select id="toss_winner" class="form-select">
         <option value="">Select Toss Winner</option>
-    </select>
+      </select>
+    </div>
 
-    <!-- Toss Decision -->
-    <select id="toss_decision" class="form-control mb-2">
-        <option value="">Select Toss Decision</option>
-        <option value="bat">Bat</option>
-        <option value="field">Field</option>
-    </select>
+    <div class="input-group-custom">
+      <label>Toss Decision</label>
+      <select id="toss_decision" class="form-select">
+        <option value="">Select Decision</option>
+        <option value="bat">🏏 Bat First</option>
+        <option value="field">🧤 Field First</option>
+      </select>
+    </div>
 
-    <!-- Venue -->
-    <select id="venue" class="form-control mb-2">
+    <div class="input-group-custom">
+      <label>Venue</label>
+      <select id="venue" class="form-select">
         <option value="">Select Venue</option>
-        {% for v in venues %}
-        <option value="{{v}}">{{v}}</option>
-        {% endfor %}
-    </select>
+        {% for v in venues %}<option value="{{v}}">{{v}}</option>{% endfor %}
+      </select>
+    </div>
 
-    <button class="btn btn-primary w-100" onclick="predictWinner()">Predict Winner</button>
+    <button class="btn-primary-custom mt-3" id="btnWinner" onclick="runWinnerPrediction()">
+      ⚡ Predict Winner
+    </button>
 
-    <h4 class="mt-3 text-center" id="result"></h4>
+    <div id="winner-result" class="result-banner">
+      <div class="result-label">Predicted Match Winner</div>
+      <div class="result-value" id="winner-value">—</div>
+      <div class="result-sub" id="winner-sub"></div>
+    </div>
+  </div>
+
+  <!-- Info Panel: model accuracy -->
+  <div style="display:flex; flex-direction:column; gap:20px;">
+    <div class="glass-card">
+      <div class="card-title"><span class="title-icon">📊</span> Winner Model Comparison</div>
+      <canvas id="chartWinnerComp" height="280"></canvas>
+    </div>
+    <div class="glass-card">
+      <div class="card-title"><span class="title-icon">💡</span> How it works</div>
+      <p style="color:var(--text-muted); font-size:0.9rem; line-height:1.7;">
+        The model is trained on <strong style="color:var(--text)">historical IPL match data</strong> including team win rates,
+        head-to-head history, venue-specific performance, recent form (last 5 & 10 matches), batting averages, bowling averages,
+        and toss decision. A <strong style="color:var(--accent)">Logistic Regression</strong> stacking ensemble achieves <strong style="color:var(--accent)">~72%+ test accuracy</strong>.
+      </p>
+    </div>
+  </div>
 
 </div>
 
-<!-- JS -->
 <script>
-    function updateTossTeams() {
-        const t1 = document.getElementById("team1").value;
-        const t2 = document.getElementById("team2").value;
-        const toss = document.getElementById("toss_winner");
+function updateTossTeams() {
+  const t1 = document.getElementById("team1").value;
+  const t2 = document.getElementById("team2").value;
+  const toss = document.getElementById("toss_winner");
+  toss.innerHTML = '<option value="">Select Toss Winner</option>';
+  if (t1 && t2 && t1 !== t2) {
+    toss.innerHTML += `<option value="${t1}">${t1}</option>`;
+    toss.innerHTML += `<option value="${t2}">${t2}</option>`;
+  }
+}
 
-        // Reset dropdown
-        toss.innerHTML = '<option value="">Select Toss Winner</option>';
+function runWinnerPrediction() {
+  const t1 = document.getElementById("team1").value;
+  const t2 = document.getElementById("team2").value;
+  const tw = document.getElementById("toss_winner").value;
+  const td = document.getElementById("toss_decision").value;
+  const v  = document.getElementById("venue").value;
+  if (!t1 || !t2 || !tw || !td || !v) { alert("Please fill all fields!"); return; }
+  if (t1 === t2) { alert("Teams must be different!"); return; }
 
-        if (t1 && t2 && t1 !== t2) {
-            toss.innerHTML += `<option value="${t1}">${t1}</option>`;
-            toss.innerHTML += `<option value="${t2}">${t2}</option>`;
-        }
-    }
+  const btn = document.getElementById("btnWinner");
+  btn.textContent = '⏳ Predicting...'; btn.classList.add('loading');
+
+  fetch("/predict_winner", {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({ team1:t1, team2:t2, toss_winner:tw, toss_decision:td, venue:v })
+  }).then(r => r.json()).then(data => {
+    btn.textContent = '⚡ Predict Winner'; btn.classList.remove('loading');
+    document.getElementById("winner-value").textContent = data.winner;
+    document.getElementById("winner-sub").textContent = `vs ${data.winner === t1 ? t2 : t1}`;
+    const rb = document.getElementById("winner-result");
+    rb.classList.remove('show'); void rb.offsetWidth; rb.classList.add('show');
+  }).catch(() => { btn.textContent = '⚡ Predict Winner'; btn.classList.remove('loading'); });
+}
+
+// Load model chart
+fetch('/api/stats').then(r => r.json()).then(data => {
+  const wm = data.model_details.winner;
+  new Chart(document.getElementById('chartWinnerComp'), {
+    type: 'bar',
+    data: {
+      labels: Object.keys(wm),
+      datasets: [{ label: 'Test Accuracy %',
+        data: Object.values(wm),
+        backgroundColor: Object.values(wm).map(v => v >= 70 ? '#38bdf8' : 'rgba(56,189,248,0.25)'),
+        borderRadius: 8 }]
+    },
+    options: { indexAxis:'y', plugins:{ legend:{display:false} },
+      scales:{ x:{ min:40, max:100, grid:{color:'rgba(255,255,255,0.05)'} }, y:{grid:{display:false}} } }
+  });
+});
 </script>
 
 {% endblock %}

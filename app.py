@@ -2,12 +2,13 @@
 app.py — IPL Predictor Dashboard (FINAL CLEAN VERSION)
 """
 
-import sys, os
+import sys, os, base64
 sys.path.insert(0, os.path.dirname(__file__))
 
 import pandas as pd
 import joblib
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, render_template, request, jsonify, send_from_directory
+from src.preprocessing import build_inference_row
 
 app = Flask(__name__)
 
@@ -45,31 +46,43 @@ venues = sorted(matches["venue"].dropna().unique())
 players = sorted(deliveries["batter"].dropna().unique())
 
 # ─── Load models ──────────────────────────────────────────────────
+# Winner
 winner_model   = joblib.load("outputs/winner_model.pkl")
 winner_columns = joblib.load("outputs/winner_columns.pkl")
 winner_scaler  = joblib.load("outputs/winner_scaler.pkl")
+winner_scores  = joblib.load("outputs/winner_scores.pkl")
+
+# Shared Stats
 team_stats     = joblib.load("outputs/team_stats.pkl")
 h2h_stats      = joblib.load("outputs/h2h_stats.pkl")
 venue_stats    = joblib.load("outputs/venue_stats.pkl")
-form_stats     = joblib.load("outputs/form_stats.pkl")
-winner_scores  = joblib.load("outputs/winner_scores.pkl")
+season_stats   = joblib.load("outputs/season_stats.pkl")
 
+# Toss
 toss_model     = joblib.load("outputs/toss_model.pkl")
 toss_columns   = joblib.load("outputs/toss_columns.pkl")
 toss_scaler    = joblib.load("outputs/toss_scaler.pkl")
 toss_team_stats= joblib.load("outputs/toss_team_stats.pkl")
-toss_h2h       = joblib.load("outputs/toss_h2h_stats.pkl")
+toss_h2h_stats = joblib.load("outputs/toss_h2h_stats.pkl")
+toss_venue_stats= joblib.load("outputs/toss_venue_stats.pkl")
+toss_season_stats= joblib.load("outputs/toss_season_stats.pkl")
 toss_scores    = joblib.load("outputs/toss_scores.pkl")
 
+# Score
 score_model    = joblib.load("outputs/score_model.pkl")
 score_scaler   = joblib.load("outputs/score_scaler.pkl")
 score_scores   = joblib.load("outputs/score_scores.pkl")
-score_columns   = joblib.load("outputs/score_columns.pkl")
+score_columns  = joblib.load("outputs/score_columns.pkl")
+score_le_bat   = joblib.load("outputs/score_le_bat.pkl")
+score_le_bowl  = joblib.load("outputs/score_le_bowl.pkl")
+score_le_venue = joblib.load("outputs/score_le_venue.pkl")
+venue_bat_avg_stats  = joblib.load("outputs/venue_bat_avg.pkl")
 
+# Player
 player_model   = joblib.load("outputs/player_model.pkl")
 player_cols    = joblib.load("outputs/player_columns.pkl")
 player_scaler  = joblib.load("outputs/player_scaler.pkl")
-player_scores   = joblib.load("outputs/player_scores.pkl")
+player_scores  = joblib.load("outputs/player_scores.pkl")
 
 
 # ─── Helper Functions ─────────────────────────────────────────────
@@ -150,6 +163,10 @@ def winner_page():
 def toss_page():
     return render_template("toss.html", teams=teams)
 
+@app.route("/plots")
+def plots_page():
+    return render_template("plots.html")
+
 @app.route("/score")
 def score_page():
     return render_template("score.html", teams=teams, venues=venues)
@@ -169,28 +186,15 @@ def predict_winner():
     d = request.json
 
     t1 = d["team1"]; t2 = d["team2"]
-    tw = d["toss_winner"]; td = d["toss_decision"]
-    venue = d["venue"]
+    tw = d.get("toss_winner"); td = d.get("toss_decision")
+    venue = d.get("venue", "")
+    season = d.get("season", "2024")
 
-    row = {
-        "team1_win_rate": team_stats.get(t1, 50),
-        "team2_win_rate": team_stats.get(t2, 50),
-        "h2h_t1_vs_t2": h2h_stats.get((t1, t2), 50),
-        "t1_venue_wr": venue_stats.get((t1, venue), 50),
-        "t2_venue_wr": venue_stats.get((t2, venue), 50),
-        "t1_form": form_stats.get(t1, 50),
-        "t2_form": form_stats.get(t2, 50),
-        "toss_winner_is_t1": 1 if tw == t1 else 0,
-        "toss_decision_bat": 1 if td == "bat" else 0,
-        f"team1_{t1}": 1,
-        f"team2_{t2}": 1,
-        f"venue_{venue}": 1,
-    }
+    X = build_inference_row(t1, t2, tw, td, venue, season,
+                             team_stats, venue_stats, h2h_stats, season_stats, winner_columns)
+    X_scaled = winner_scaler.transform(X)
 
-    X = pd.DataFrame([row]).reindex(columns=winner_columns, fill_value=0)
-    X = winner_scaler.transform(X)
-
-    pred = winner_model.predict(X)[0]
+    pred = winner_model.predict(X_scaled)[0]
     winner = t1 if pred == 1 else t2
 
     return jsonify({"winner": winner})
@@ -200,19 +204,14 @@ def predict_winner():
 def predict_toss():
     d = request.json
     t1 = d["team1"]; t2 = d["team2"]
+    venue = d.get("venue", "")
+    season = d.get("season", "2024")
 
-    row = {
-        "t1_win_rate": toss_team_stats.get(t1, 50),
-        "t2_win_rate": toss_team_stats.get(t2, 50),
-        "h2h": toss_h2h.get((t1, t2), 50),
-        f"team1_{t1}": 1,
-        f"team2_{t2}": 1,
-    }
+    X = build_inference_row(t1, t2, "", "", venue, season,
+                             toss_team_stats, toss_venue_stats, toss_h2h_stats, toss_season_stats, toss_columns)
+    X_scaled = toss_scaler.transform(X)
 
-    X = pd.DataFrame([row]).reindex(columns=toss_columns, fill_value=0)
-    X = toss_scaler.transform(X)
-
-    pred = toss_model.predict(X)[0]
+    pred = toss_model.predict(X_scaled)[0]
     toss_winner = t1 if pred == 1 else t2
 
     return jsonify({"toss_winner": toss_winner})
@@ -222,15 +221,22 @@ def predict_toss():
 def predict_score():
     d = request.json
 
-    over = float(d["over"])
-    runs = float(d.get("cum_runs", over * 8))
-    wickets = float(d.get("cum_wickets", 0))
+    over_raw = d.get("over", "").strip() if isinstance(d.get("over"), str) else d.get("over", "")
+    if not over_raw:
+        return jsonify({"error": "Please enter current over."}), 400
+    over = float(over_raw)
+    if over <= 0:
+        return jsonify({"error": "Over must be greater than 0."}), 400
+    runs = float(d.get("cum_runs") or over * 8)
+    wickets = float(d.get("cum_wickets") or 0)
+    bat = d.get("batting_team", "")
+    bowl = d.get("bowling_team", "")
 
     # ✅ REQUIRED FEATURES (FIX)
     crr = runs / over if over > 0 else 0
 
     venue = d.get("venue", "")
-    venue_bat_avg = venue_stats.get(venue, 160)
+    venue_bat_avg = venue_bat_avg_stats.get((bat, venue), 165.0)
 
     # ✅ CREATE INPUT
     X = pd.DataFrame([{
@@ -240,9 +246,9 @@ def predict_score():
         "runs_last5": runs,
         "crr": crr,                   # ✅ FIX
         "venue_bat_avg": venue_bat_avg,  # ✅ FIX
-        "bat_enc": 0,
-        "bowl_enc": 0,
-        "venue_enc": 0,
+        "bat_enc": safe_le(score_le_bat, bat),
+        "bowl_enc": safe_le(score_le_bowl, bowl),
+        "venue_enc": safe_le(score_le_venue, venue),
     }])
 
     # ✅ FIX ORDER + MISSING COLS (CRITICAL)
@@ -297,6 +303,12 @@ def api_stats():
     best_score = get_best_score_model(score_scores)
     best_player = get_best_model(player_scores)
 
+    # ── Model score details ───────────────────────────────────────
+    winner_detail = {k: round(v, 2) for k, v in joblib.load("outputs/winner_scores.pkl").items()}
+    toss_detail   = {k: round(v, 2) for k, v in joblib.load("outputs/toss_scores.pkl").items()}
+    score_detail  = joblib.load("outputs/score_scores.pkl")
+    player_detail = {k: round(v, 2) for k, v in joblib.load("outputs/player_scores.pkl").items()}
+
     return jsonify({
         "total_matches": int(len(matches)),
         "total_seasons": int(matches["season"].nunique()),
@@ -312,7 +324,13 @@ def api_stats():
             "winner": best_winner,
             "toss": best_toss,
             "score": best_score,
-            "player" : best_player
+            "player": best_player
+        },
+        "model_details": {
+            "winner": winner_detail,
+            "toss": toss_detail,
+            "score": {k: round(v.get("r2", 0) * 100, 2) if isinstance(v, dict) else 0 for k, v in score_detail.items()},
+            "player": player_detail
         }
     })
 
@@ -357,8 +375,22 @@ def predict_player():
     return jsonify({"prediction": round(pred, 2)})
 
 
+@app.route("/api/plots")
+def api_plots():
+    """Return list of EDA plot filenames."""
+    plots_dir = os.path.join(os.path.dirname(__file__), "outputs", "plots")
+    files = sorted([f for f in os.listdir(plots_dir) if f.endswith(".png")])
+    return jsonify({"plots": files})
+
+
+@app.route("/outputs/plots/<filename>")
+def serve_plot(filename):
+    plots_dir = os.path.join(os.path.dirname(__file__), "outputs", "plots")
+    return send_from_directory(plots_dir, filename)
+
+
 # ─── Run ──────────────────────────────────────────────────────────
 
 if __name__ == "__main__":
-    print("🏏 IPL Dashboard running → http://localhost:5000")
-    app.run(debug=True)
+    print("🏑 IPL Dashboard running → http://localhost:5001")
+    app.run(debug=True, port=5001)

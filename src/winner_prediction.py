@@ -69,10 +69,11 @@ def _cv_acc(model, X, y):
 def _eval(name, model, X_tr, y_tr, X_te, y_te, scores):
     """Fit, score test + CV, store results."""
     model.fit(X_tr, y_tr)
+    tr_acc = accuracy_score(y_tr, model.predict(X_tr))
     te_acc = accuracy_score(y_te, model.predict(X_te))
     cv_acc = _cv_acc(model, X_tr, y_tr)
-    scores[name] = {"model": model, "test": te_acc, "cv": cv_acc}
-    print(f"  {name:30s}  test={te_acc*100:.2f}%  cv={cv_acc*100:.2f}%")
+    scores[name] = {"model": model, "train": tr_acc, "test": te_acc, "cv": cv_acc}
+    print(f"  {name:28s}  train={tr_acc*100:5.2f}%  test={te_acc*100:5.2f}%  cv={cv_acc*100:5.2f}%")
     return te_acc
 
 
@@ -261,7 +262,7 @@ def train_winner_model(X_train, X_test, y_train, y_test):
     best_info = scores[best_name]
     best_model, best_acc = best_info["model"], best_info["test"]
 
-    print(f"\n  🏆 BEST: {best_name}  →  test={best_acc*100:.2f}%  cv={best_info['cv']*100:.2f}%")
+    print(f"\n  🏆 BEST: {best_name}  →  train={best_info['train']*100:.2f}%  test={best_acc*100:.2f}%  cv={best_info['cv']*100:.2f}%")
 
     # Full classification report
     print(classification_report(

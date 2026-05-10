@@ -23,14 +23,18 @@ def train_player_model(X_train, X_test, y_train, y_test):
 
     for name, model in models.items():
         model.fit(X_train, y_train)
-        pred = model.predict(X_test)
+        pred_tr = model.predict(X_train)
+        pred_te = model.predict(X_test)
 
-        r2 = r2_score(y_test, pred)
-        mae = mean_absolute_error(y_test, pred)
+        tr_r2 = r2_score(y_train, pred_tr)
+        tr_mae = mean_absolute_error(y_train, pred_tr)
+        
+        te_r2 = r2_score(y_test, pred_te)
+        te_mae = mean_absolute_error(y_test, pred_te)
 
-        scores[name] = (model, r2)
+        scores[name] = (model, te_r2)
 
-        print(f"  {name:25s}  R2={r2:.3f}  MAE={mae:.2f}")
+        print(f"  {name:22s}  |  Train R²: {tr_r2:5.3f}  MAE: {tr_mae:4.2f}  |  Test R²: {te_r2:5.3f}  MAE: {te_mae:4.2f}")
 
     # Pick best
     best_name = max(scores, key=lambda k: scores[k][1])

@@ -40,18 +40,20 @@ def train_toss_model(X_train, X_test, y_train, y_test):
     scores = {}
     for name, model in models.items():
         model.fit(X_train, y_train)
-        acc = accuracy_score(y_test, model.predict(X_test))
-        scores[name] = (model, acc)
-        print(f"  {name:25s}  {acc*100:.2f}%")
+        tr_acc = accuracy_score(y_train, model.predict(X_train))
+        te_acc = accuracy_score(y_test, model.predict(X_test))
+        scores[name] = (model, te_acc)
+        print(f"  {name:25s}  train={tr_acc*100:5.2f}%  test={te_acc*100:5.2f}%")
 
     # Voting
     voting = VotingClassifier(
         estimators=[("lr", lr), ("rf", rf), ("gb", gb)], voting="soft"
     )
     voting.fit(X_train, y_train)
-    v_acc = accuracy_score(y_test, voting.predict(X_test))
-    scores["Voting Ensemble"] = (voting, v_acc)
-    print(f"  {'Voting Ensemble':25s}  {v_acc*100:.2f}%")
+    tr_v_acc = accuracy_score(y_train, voting.predict(X_train))
+    te_v_acc = accuracy_score(y_test, voting.predict(X_test))
+    scores["Voting Ensemble"] = (voting, te_v_acc)
+    print(f"  {'Voting Ensemble':25s}  train={tr_v_acc*100:5.2f}%  test={te_v_acc*100:5.2f}%")
 
     # Bagging
     bag = BaggingClassifier(
@@ -59,9 +61,10 @@ def train_toss_model(X_train, X_test, y_train, y_test):
         n_estimators=100, random_state=42
     )
     bag.fit(X_train, y_train)
-    b_acc = accuracy_score(y_test, bag.predict(X_test))
-    scores["Bagging"] = (bag, b_acc)
-    print(f"  {'Bagging':25s}  {b_acc*100:.2f}%")
+    tr_b_acc = accuracy_score(y_train, bag.predict(X_train))
+    te_b_acc = accuracy_score(y_test, bag.predict(X_test))
+    scores["Bagging"] = (bag, te_b_acc)
+    print(f"  {'Bagging':25s}  train={tr_b_acc*100:5.2f}%  test={te_b_acc*100:5.2f}%")
 
     # GridSearch LR
     print("\n  🔍 GridSearch (Logistic Regression)...")
@@ -71,13 +74,14 @@ def train_toss_model(X_train, X_test, y_train, y_test):
         cv=5, scoring="accuracy", n_jobs=-1
     )
     gs.fit(X_train, y_train)
-    gs_acc = accuracy_score(y_test, gs.best_estimator_.predict(X_test))
-    scores["GridSearch LR"] = (gs.best_estimator_, gs_acc)
-    print(f"  {'GridSearch LR':25s}  {gs_acc*100:.2f}%  C={gs.best_params_['C']}")
+    tr_gs_acc = accuracy_score(y_train, gs.best_estimator_.predict(X_train))
+    te_gs_acc = accuracy_score(y_test, gs.best_estimator_.predict(X_test))
+    scores["GridSearch LR"] = (gs.best_estimator_, te_gs_acc)
+    print(f"  {'GridSearch LR':25s}  train={tr_gs_acc*100:5.2f}%  test={te_gs_acc*100:5.2f}%  C={gs.best_params_['C']}")
 
     best_name  = max(scores, key=lambda k: scores[k][1])
     best_model, best_acc = scores[best_name]
-    print(f"\n  🏆 BEST: {best_name}  →  {best_acc*100:.2f}%")
+    print(f"\n  🏆 BEST: {best_name}  →  test={best_acc*100:.2f}%")
 
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
     cv_s = cross_val_score(best_model, X_train, y_train, cv=cv, scoring="accuracy")

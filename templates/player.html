@@ -1,72 +1,119 @@
 {% extends "base.html" %}
 {% block content %}
 
-<h2>👤 Player Runs Prediction</h2>
+<div class="page-header">
+  <h1>🏃 Player Runs Prediction</h1>
+  <p>Predict how many runs a player is likely to score in a matchup</p>
+</div>
 
-<div class="card p-4">
+<div style="display:grid; grid-template-columns: 420px 1fr; gap:28px; align-items:start;">
 
-    <!-- Player -->
-    <select id="player" class="form-control mb-2">
-        <option value="">Select Player</option>
-        {% for p in players %}
-        <option value="{{p}}">{{p}}</option>
-        {% endfor %}
-    </select>
+  <div class="glass-card">
+    <div class="card-title"><span class="title-icon">⚙️</span> Player & Match Setup</div>
 
-    <!-- Batting Team -->
-    <select id="batting_team" class="form-control mb-2">
-        <option value="">Select Batting Team</option>
-        {% for t in teams %}
-        <option value="{{t}}">{{t}}</option>
-        {% endfor %}
-    </select>
+    <div class="input-group-custom">
+      <label>Select Player (Batter)</label>
+      <select id="player" class="form-select">
+        <option value="">Choose Player</option>
+        {% for p in players %}<option value="{{p}}">{{p}}</option>{% endfor %}
+      </select>
+    </div>
 
-    <!-- Bowling Team -->
-    <select id="bowling_team" class="form-control mb-2">
-        <option value="">Select Bowling Team</option>
-        {% for t in teams %}
-        <option value="{{t}}">{{t}}</option>
-        {% endfor %}
-    </select>
+    <div class="input-group-custom">
+      <label>Batting Team</label>
+      <select id="batting_team" class="form-select">
+        <option value="">Choose Batting Team</option>
+        {% for t in teams %}<option value="{{t}}">{{t}}</option>{% endfor %}
+      </select>
+    </div>
 
-    <!-- Stats -->
-    <input type="number" id="player_avg" class="form-control mb-2" placeholder="Career Avg Runs">
-    <input type="number" id="last5_avg" class="form-control mb-2" placeholder="Last 5 Avg">
+    <div class="input-group-custom">
+      <label>Bowling Team (Opposition)</label>
+      <select id="bowling_team" class="form-select">
+        <option value="">Choose Bowling Team</option>
+        {% for t in teams %}<option value="{{t}}">{{t}}</option>{% endfor %}
+      </select>
+    </div>
 
-    <button class="btn btn-danger w-100" onclick="predictPlayer()">Predict Runs</button>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+      <div class="input-group-custom">
+        <label>Career Avg</label>
+        <input type="number" id="player_avg" class="form-control" placeholder="e.g. 34">
+      </div>
+      <div class="input-group-custom">
+        <label>Last 5 Matches Avg</label>
+        <input type="number" id="last5_avg" class="form-control" placeholder="e.g. 40">
+      </div>
+    </div>
 
-    <h4 class="mt-3 text-center" id="result"></h4>
+    <button class="btn-primary-custom mt-3" id="btnPlayer" onclick="runPlayerPrediction()">
+      🏃 Predict Runs
+    </button>
+
+    <div id="player-result" class="result-banner">
+      <div class="result-label">Predicted Runs in This Match</div>
+      <div class="result-value" id="player-value">—</div>
+      <div class="result-sub">Based on career average and recent form</div>
+    </div>
+  </div>
+
+  <div style="display:flex; flex-direction:column; gap:20px;">
+    <div class="glass-card">
+      <div class="card-title"><span class="title-icon">📊</span> Player Model R² Comparison</div>
+      <canvas id="chartPlayerModels" height="220"></canvas>
+    </div>
+    <div class="glass-card">
+      <div class="card-title"><span class="title-icon">💡</span> Feature Breakdown</div>
+      <p style="color:var(--text-muted); font-size:0.9rem; line-height:1.7;">
+        The model uses <strong style="color:var(--text)">career average</strong>, <strong style="color:var(--text)">last 5 matches average</strong>,
+        <strong style="color:var(--text)">historical strike rate</strong>, batting team, and bowling team.
+        The <strong style="color:var(--accent)">Gradient Boosting</strong> regressor achieves <strong style="color:var(--accent)">R² ≈ 0.944</strong> on test data.
+      </p>
+    </div>
+  </div>
 
 </div>
 
 <script>
-    function predictPlayer() {
+function runPlayerPrediction() {
+  const data = {
+    player: document.getElementById("player").value,
+    batting_team: document.getElementById("batting_team").value,
+    bowling_team: document.getElementById("bowling_team").value,
+    player_avg: document.getElementById("player_avg").value || 0,
+    last5_avg: document.getElementById("last5_avg").value || 0
+  };
+  if (!data.player || !data.batting_team || !data.bowling_team) { alert("Please fill all required fields!"); return; }
+  if (data.batting_team === data.bowling_team) { alert("Batting and Bowling team cannot be same!"); return; }
 
-        const data = {
-            player: document.getElementById("player").value,
-            batting_team: document.getElementById("batting_team").value,
-            bowling_team: document.getElementById("bowling_team").value,
-            player_avg: document.getElementById("player_avg").value || 0,
-            last5_avg: document.getElementById("last5_avg").value || 0
-        };
+  const btn = document.getElementById("btnPlayer");
+  btn.textContent = '⏳ Predicting...'; btn.classList.add('loading');
 
-        if (!data.player || !data.batting_team || !data.bowling_team) {
-            alert("Please fill all fields!");
-            return;
-        }
+  fetch("/predict_player", {
+    method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify(data)
+  }).then(r => r.json()).then(res => {
+    btn.textContent = '🏃 Predict Runs'; btn.classList.remove('loading');
+    document.getElementById("player-value").textContent = Math.round(res.prediction) + ' runs';
+    const rb = document.getElementById("player-result");
+    rb.classList.remove('show'); void rb.offsetWidth; rb.classList.add('show');
+  }).catch(() => { btn.textContent = '🏃 Predict Runs'; btn.classList.remove('loading'); });
+}
 
-        fetch("/predict_player", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(data)
-        })
-            .then(res => res.json())
-            .then(res => {
-                document.getElementById("result").innerText =
-                    "Predicted Runs: " + res.prediction;
-            })
-            .catch(() => alert("Error in prediction"));
-    }
+fetch('/api/stats').then(r => r.json()).then(data => {
+  const pm = data.model_details.player;
+  new Chart(document.getElementById('chartPlayerModels'), {
+    type: 'bar',
+    data: {
+      labels: Object.keys(pm),
+      datasets: [{ label:'R² %', data:Object.values(pm),
+        backgroundColor: ['rgba(251,146,60,0.5)', 'rgba(251,146,60,0.7)', '#fb923c'],
+        borderRadius:8 }]
+    },
+    options: { plugins:{legend:{display:false}},
+      scales:{ x:{grid:{display:false}}, y:{min:80,max:100,grid:{color:'rgba(255,255,255,0.05)'}} } }
+  });
+});
 </script>
 
 {% endblock %}

@@ -1,3 +1,45 @@
-/data
-/outputs
+# ── Large data files (tracked via Git LFS or excluded) ──────────────
+/data/
+
+# ── Trained model outputs (large pkl files) ─────────────────────────
+# Comment these out if you want to track pre-trained models
+/outputs/*.pkl
+/outputs/.DS_Store
+
+# ── Python environments ──────────────────────────────────────────────
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# ── macOS metadata ───────────────────────────────────────────────────
+.DS_Store
+**/.DS_Store
+
+# ── IDE / Editor files ───────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── Jupyter Notebooks (if any) ───────────────────────────────────────
+.ipynb_checkpoints/
+
+# ── LaTeX compilation artifacts ──────────────────────────────────────
 report.tex
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+
+# ── Zip / Archives ───────────────────────────────────────────────────
+*.zip
+*.tar.gz
+
+# ── Environment variables ────────────────────────────────────────────
+.env
+.env.*

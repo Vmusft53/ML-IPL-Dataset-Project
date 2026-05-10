@@ -35,13 +35,19 @@ def train_score_model(X_train, X_test, y_train, y_test):
     scores = {}
     for name, model in models.items():
         model.fit(X_train, y_train)
-        pred = model.predict(X_test)
-        mse  = mean_squared_error(y_test, pred)
-        rmse = np.sqrt(mse)
-        r2   = r2_score(y_test, pred)
-        mae  = mean_absolute_error(y_test, pred)
-        scores[name] = (model, rmse, r2, mae)
-        print(f"  {name:25s}  RMSE={rmse:.2f}  R²={r2:.4f}  MAE={mae:.2f}")
+        pred_tr = model.predict(X_train)
+        pred_te = model.predict(X_test)
+        
+        tr_rmse = np.sqrt(mean_squared_error(y_train, pred_tr))
+        tr_r2   = r2_score(y_train, pred_tr)
+        
+        te_mse  = mean_squared_error(y_test, pred_te)
+        te_rmse = np.sqrt(te_mse)
+        te_r2   = r2_score(y_test, pred_te)
+        te_mae  = mean_absolute_error(y_test, pred_te)
+        
+        scores[name] = (model, te_rmse, te_r2, te_mae)
+        print(f"  {name:22s}  |  Train R²: {tr_r2:5.4f}  RMSE: {tr_rmse:5.2f}  |  Test R²: {te_r2:5.4f}  RMSE: {te_rmse:5.2f}")
 
     # GridSearch on RF
     print("\n  🔍 GridSearch (RF)...")
@@ -51,12 +57,17 @@ def train_score_model(X_train, X_test, y_train, y_test):
         cv=3, scoring="r2", n_jobs=-1
     )
     gs.fit(X_train, y_train)
-    pred = gs.best_estimator_.predict(X_test)
-    rmse = np.sqrt(mean_squared_error(y_test, pred))
-    r2   = r2_score(y_test, pred)
-    mae  = mean_absolute_error(y_test, pred)
-    scores["GridSearch RF"] = (gs.best_estimator_, rmse, r2, mae)
-    print(f"  {'GridSearch RF':25s}  RMSE={rmse:.2f}  R²={r2:.4f}  params={gs.best_params_}")
+    pred_tr = gs.best_estimator_.predict(X_train)
+    pred_te = gs.best_estimator_.predict(X_test)
+    
+    tr_rmse = np.sqrt(mean_squared_error(y_train, pred_tr))
+    tr_r2   = r2_score(y_train, pred_tr)
+    te_rmse = np.sqrt(mean_squared_error(y_test, pred_te))
+    te_r2   = r2_score(y_test, pred_te)
+    te_mae  = mean_absolute_error(y_test, pred_te)
+    
+    scores["GridSearch RF"] = (gs.best_estimator_, te_rmse, te_r2, te_mae)
+    print(f"  {'GridSearch RF':22s}  |  Train R²: {tr_r2:5.4f}  RMSE: {tr_rmse:5.2f}  |  Test R²: {te_r2:5.4f}  RMSE: {te_rmse:5.2f}")
 
     # Pick best by RMSE (lower = better)
     best_name  = min(scores, key=lambda k: scores[k][1])

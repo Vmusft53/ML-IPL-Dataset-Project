@@ -1,181 +1,178 @@
 {% extends "base.html" %}
 {% block content %}
 
-<h2>📊 IPL Analytics Dashboard</h2>
+<div class="page-header">
+  <h1>IPL Intelligence Dashboard</h1>
+  <p>Real-time analytics and ML predictions powered by historical IPL data</p>
+</div>
 
 <!-- KPI Cards -->
-<div class="row mt-4">
-
-    <div class="col-md-3">
-        <div class="card p-3 text-center">
-            <h6>Total Matches</h6>
-            <h3 id="matches"></h3>
-        </div>
-    </div>
-
-    <div class="col-md-3">
-        <div class="card p-3 text-center">
-            <h6>Total Teams</h6>
-            <h3 id="teams"></h3>
-        </div>
-    </div>
-
-    <div class="col-md-3">
-        <div class="card p-3 text-center">
-            <h6>Toss Win %</h6>
-            <h3 id="tossWin"></h3>
-        </div>
-    </div>
-
-    <div class="col-md-3">
-        <div class="card p-3 text-center">
-            <h6>Seasons</h6>
-            <h3 id="seasons"></h3>
-        </div>
-    </div>
-
+<div class="kpi-grid">
+  <div class="kpi-card blue">
+    <div class="kpi-label">Total Matches</div>
+    <div class="kpi-value" id="kpi-matches">—</div>
+    <div class="kpi-icon">🏏</div>
+  </div>
+  <div class="kpi-card green">
+    <div class="kpi-label">IPL Seasons</div>
+    <div class="kpi-value" id="kpi-seasons">—</div>
+    <div class="kpi-icon">📅</div>
+  </div>
+  <div class="kpi-card purple">
+    <div class="kpi-label">Teams</div>
+    <div class="kpi-value" id="kpi-teams">—</div>
+    <div class="kpi-icon">🛡️</div>
+  </div>
+  <div class="kpi-card orange">
+    <div class="kpi-label">Toss → Win %</div>
+    <div class="kpi-value" id="kpi-toss">—</div>
+    <div class="kpi-icon">🪙</div>
+  </div>
 </div>
 
-<div class="row mt-5 g-4">
-
-    <div class="col-md-6 d-flex">
-        <div class="card p-4 w-100">
-            <h5>🏆 Top Teams</h5>
-            <canvas id="teamChart"></canvas>
-        </div>
-    </div>
-
-    <div class="col-md-6 d-flex">
-        <div class="card p-4 w-100">
-            <h5>🎲 Toss Decision</h5>
-            <canvas id="tossChart"></canvas>
-        </div>
-    </div>
-
+<!-- Row 1: Team Wins + Toss Decision + Season Trend -->
+<div class="charts-grid-3">
+  <div class="glass-card" style="grid-column: span 2;">
+    <div class="card-title"><span class="title-icon">🏆</span> Top IPL Teams by Wins</div>
+    <canvas id="chartTeamWins" height="200"></canvas>
+  </div>
+  <div class="glass-card">
+    <div class="card-title"><span class="title-icon">🪙</span> Toss Decision Split</div>
+    <canvas id="chartToss" height="200"></canvas>
+  </div>
 </div>
 
-<div class="row mt-4 g-4">
-
-    <div class="col-md-6 d-flex">
-        <div class="card p-4 w-100">
-            <h5>📅 Matches per Season</h5>
-            <canvas id="seasonChart"></canvas>
-        </div>
-    </div>
-
-    <div class="col-md-6 d-flex">
-        <div class="card p-4 w-100">
-            <h5>🏟️ Top Venues</h5>
-            <canvas id="venueChart"></canvas>
-        </div>
-    </div>
-
+<!-- Row 2: Season Timeline + Top Venues -->
+<div class="charts-grid-2">
+  <div class="glass-card">
+    <div class="card-title"><span class="title-icon">📅</span> Matches per Season</div>
+    <canvas id="chartSeason" height="220"></canvas>
+  </div>
+  <div class="glass-card">
+    <div class="card-title"><span class="title-icon">🏟️</span> Top Venues</div>
+    <canvas id="chartVenues" height="220"></canvas>
+  </div>
 </div>
 
-<div class="row mt-4">
-
-    <div class="col-md-12 d-flex">
-        <div class="card p-4 w-100">
-            <h5>🤖 Model Accuracy</h5>
-            <canvas id="modelChart"></canvas>
-        </div>
+<!-- Row 3: Model Accuracy Comparison (full width) -->
+<div class="charts-grid-full">
+  <div class="glass-card">
+    <div class="card-title"><span class="title-icon">🤖</span> ML Model Performance Overview</div>
+    <div class="charts-grid-2" style="margin-bottom:0; gap:32px;">
+      <div>
+        <p style="color:var(--text-muted); font-size:0.8rem; text-transform:uppercase; letter-spacing:1.5px; margin-bottom:12px;">Winner Prediction Models</p>
+        <canvas id="chartWinnerModels" height="240"></canvas>
+      </div>
+      <div>
+        <p style="color:var(--text-muted); font-size:0.8rem; text-transform:uppercase; letter-spacing:1.5px; margin-bottom:12px;">Score & Player R² Performance</p>
+        <canvas id="chartOtherModels" height="240"></canvas>
+      </div>
     </div>
-
+  </div>
 </div>
 
-<!-- JS -->
 <script>
-    fetch("/api/stats")
-        .then(res => res.json())
-        .then(data => {
+const ACCENT  = '#38bdf8';
+const ACCENT2 = '#818cf8';
+const ACCENT3 = '#34d399';
+const ORANGE  = '#fb923c';
 
-            // KPIs
-            document.getElementById("matches").innerText = data.total_matches;
-            document.getElementById("teams").innerText = data.total_teams;
-            document.getElementById("tossWin").innerText = data.toss_win_pct + "%";
-            document.getElementById("seasons").innerText = data.total_seasons;
+function mkGradient(ctx, c1, c2) {
+  const g = ctx.createLinearGradient(0, 0, 0, 300);
+  g.addColorStop(0, c1); g.addColorStop(1, c2); return g;
+}
 
-            // Top Teams
-            new Chart(teamChart, {
-                type: "bar",
-                data: {
-                    labels: Object.keys(data.top_teams),
-                    datasets: [{
-                        label: "Wins",
-                        data: Object.values(data.top_teams),
-                        backgroundColor: "#3b82f6"
-                    }]
-                }
-            });
+fetch('/api/stats')
+  .then(r => r.json())
+  .then(data => {
 
-            // Toss Decision
-            new Chart(tossChart, {
-                type: "pie",
-                data: {
-                    labels: Object.keys(data.toss_decisions),
-                    datasets: [{
-                        data: Object.values(data.toss_decisions),
-                        backgroundColor: ["#3b82f6", "#ef4444"]
-                    }]
-                }
-            });
+    // KPIs
+    document.getElementById('kpi-matches').textContent = data.total_matches.toLocaleString();
+    document.getElementById('kpi-seasons').textContent = data.total_seasons;
+    document.getElementById('kpi-teams').textContent   = data.total_teams;
+    document.getElementById('kpi-toss').textContent    = data.toss_win_pct + '%';
 
-            // Season Matches
-            new Chart(seasonChart, {
-                type: "line",
-                data: {
-                    labels: Object.keys(data.season_matches),
-                    datasets: [{
-                        label: "Matches",
-                        data: Object.values(data.top_teams),
-                        backgroundColor: "#3b82f6"
-                    }]
-                }
-            });
+    // Team Wins Bar
+    const twCtx = document.getElementById('chartTeamWins').getContext('2d');
+    new Chart(twCtx, {
+      type: 'bar',
+      data: {
+        labels: Object.keys(data.top_teams),
+        datasets: [{ label: 'Wins', data: Object.values(data.top_teams),
+          backgroundColor: mkGradient(twCtx, ACCENT, ACCENT2),
+          borderRadius: 8, borderSkipped: false }]
+      },
+      options: { plugins:{ legend:{ display:false } }, scales:{ x:{ grid:{ display:false } }, y:{ grid:{ color:'rgba(255,255,255,0.05)' } } } }
+    });
 
-            // Venue Chart
-            new Chart(venueChart, {
-                type: "bar",
-                data: {
-                    labels: Object.keys(data.top_venues),
-                    datasets: [{
-                        label: "Matches",
-                        data: Object.values(data.top_teams),
-                        backgroundColor: "#3b82f6"
-                    }]
-                }
-            });
+    // Toss Doughnut
+    new Chart(document.getElementById('chartToss'), {
+      type: 'doughnut',
+      data: {
+        labels: Object.keys(data.toss_decisions),
+        datasets: [{ data: Object.values(data.toss_decisions),
+          backgroundColor: [ACCENT, ACCENT2],
+          borderWidth: 0, hoverOffset: 8 }]
+      },
+      options: { cutout: '70%', plugins: { legend: { position:'bottom' } } }
+    });
 
-            console.log(data);
+    // Season Line
+    const seCtx = document.getElementById('chartSeason').getContext('2d');
+    const seGrad = seCtx.createLinearGradient(0, 0, 0, 220);
+    seGrad.addColorStop(0, 'rgba(56,189,248,0.25)'); seGrad.addColorStop(1, 'rgba(56,189,248,0)');
+    new Chart(seCtx, {
+      type: 'line',
+      data: {
+        labels: Object.keys(data.season_matches),
+        datasets: [{ label:'Matches', data: Object.values(data.season_matches),
+          borderColor: ACCENT, backgroundColor: seGrad, fill: true,
+          tension: 0.4, pointBackgroundColor: ACCENT, pointRadius: 5 }]
+      },
+      options: { plugins:{ legend:{display:false} }, scales:{ x:{grid:{display:false}}, y:{grid:{color:'rgba(255,255,255,0.05)'}} } }
+    });
 
-            const modelData = {
-                "Winner Model": (data.best_models["winner"]["score"] || 0),
-                "Toss Model": (data.best_models["toss"]["score"] || 0),
-                "Score Model": (data.best_models["score"]["r2"] || 0),
-                "PLayer Model": (data.best_models["player"]["score"] || 0)
-            };
+    // Venues horizontal bar
+    new Chart(document.getElementById('chartVenues'), {
+      type: 'bar',
+      data: {
+        labels: Object.keys(data.top_venues),
+        datasets: [{ label:'Matches', data: Object.values(data.top_venues),
+          backgroundColor: ACCENT3, borderRadius: 6 }]
+      },
+      options: { indexAxis:'y', plugins:{ legend:{display:false} }, scales:{ x:{grid:{color:'rgba(255,255,255,0.05)'}}, y:{grid:{display:false}} } }
+    });
 
-            new Chart(modelChart, {
-                type: "bar",
-                data: {
-                    labels: Object.keys(modelData),
-                    datasets: [{
-                        label: "Accuracy",
-                        data: Object.values(modelData),
-                        backgroundColor: ["#3b82f6", "#10b981", "#f59e0b", "#f5090b"]
-                    }]
-                },
-                options: {
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            max: 100
-                        }
-                    }
-                }
-            });
+    // Winner Models radar/bar
+    const wm = data.model_details.winner;
+    new Chart(document.getElementById('chartWinnerModels'), {
+      type: 'bar',
+      data: {
+        labels: Object.keys(wm),
+        datasets: [{ label: 'Test Accuracy %', data: Object.values(wm),
+          backgroundColor: Object.values(wm).map(v => v >= 70 ? ACCENT : 'rgba(56,189,248,0.3)'),
+          borderRadius: 6 }]
+      },
+      options: { plugins:{ legend:{display:false} }, scales:{ x:{grid:{display:false}, ticks:{font:{size:10}}}, y:{min:50, grid:{color:'rgba(255,255,255,0.05)'}} } }
+    });
 
-        });
+    // Score + Player models
+    const sm = data.model_details.score;
+    const pm = data.model_details.player;
+    const combined = {};
+    Object.entries(sm).forEach(([k,v]) => combined['Score: '+k] = v);
+    Object.entries(pm).forEach(([k,v]) => combined['Player: '+k] = v);
+    new Chart(document.getElementById('chartOtherModels'), {
+      type: 'bar',
+      data: {
+        labels: Object.keys(combined),
+        datasets: [{ label: 'R² %', data: Object.values(combined),
+          backgroundColor: Object.values(combined).map((_,i) => i < Object.keys(sm).length ? ACCENT2 : ORANGE),
+          borderRadius: 6 }]
+      },
+      options: { plugins:{ legend:{display:false} }, scales:{ x:{grid:{display:false}, ticks:{font:{size:10}}}, y:{min:0, max:100, grid:{color:'rgba(255,255,255,0.05)'}} } }
+    });
+
+  });
 </script>
-
 {% endblock %}
